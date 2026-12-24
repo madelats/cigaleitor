@@ -12,6 +12,6 @@ Esquiva a los enemigos o acaba con ellos. Matar a uno da 10 puntos; dejarlo pasa
 | Atacar | Botón Atacar o tocar el tablero | Espacio |
 | Pausa | Botón de pausa | P |
 
-Todo el juego está en `index.html`, sin dependencias. El ranking se guarda en cada dispositivo.
+Todo el juego está en `index.html`, sin dependencias. Cada dispositivo guarda sus partidas, y al terminar se puede publicar la puntuación en un ranking público (Firestore).
 
 Versión web de la aplicación original en C# y WPF (Interfaces Gráficas de Usuario 2014, Universidad de Salamanca).

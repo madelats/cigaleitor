@@ -69,6 +69,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 .rk b{font-family:Lilita,sans-serif;font-weight:400;font-size:20px;font-variant-numeric:tabular-nums}
 .rk .yo{background:var(--gamba)!important;color:#2b0d00}
 #pan{background:#14265e;border-radius:20px;padding:16px;order:2}
+#bpub{background:var(--agua);color:#04201f;width:100%}#pan #mpub{font-size:15px}
 #pan h2{font-size:26px}#pan .rk{width:100%}
 #pan label{display:grid;gap:4px;width:100%;text-align:left}
 #nom{width:100%;height:46px;border:2px solid #4a62b4;border-radius:12px;background:#0d1b46;color:#fff;font:600 17px system-ui;padding:0 12px;-webkit-user-select:text;user-select:text}
@@ -112,7 +113,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;margin:0;align-items
 
 <div id="capa" class="inicio"><div id="caja">
  <img id="heroe" alt="La cigala protagonista">
- <div id="pan" hidden><h2>Ranking</h2><label id="lnom">Tu nombre<input id="nom" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label><ol class="rk" id="rk1"></ol><p id="vac1">Todavía no hay puntuaciones.</p></div>
+ <div id="pan" hidden><h2 id="tpan">Ranking</h2><label id="lnom">Tu nombre<input id="nom" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label><button id="bpub" hidden>Publicar mi puntuación</button><p id="mpub" role="status" hidden></p><ol class="rk" id="rk1"></ol><p id="vac1">Todavía no hay puntuaciones.</p></div>
  <div>
   <h1 id="tit">Cigaleitor</h1>
   <p id="txt">Esquiva a los enemigos o acaba con ellos. Si te tocan, se acabó.</p>
@@ -130,7 +131,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;margin:0;align-items
  <h3>Enemigos en pantalla</h3><p class="sub" id="nada">Ahora mismo no hay ninguno.</p><ul id="lista"></ul>
 </div></dialog>
 
-<dialog id="dran" aria-label="Ranking"><div class="cab"><h2>Ranking</h2><button data-x>Cerrar</button></div><div class="cont"><ol class="rk" id="rk2"></ol><p id="vac2">Todavía no hay puntuaciones.</p><p class="sub" style="margin-top:12px">Las 10 mejores partidas jugadas en este dispositivo.</p></div></dialog>
+<dialog id="dran" aria-label="Ranking"><div class="cab"><h2>Ranking</h2><button data-x>Cerrar</button></div><div class="cont"><h3>Público</h3><ol class="rk" id="rk3"></ol><p id="vac3"></p><h3>En este dispositivo</h3><ol class="rk" id="rk2"></ol><p id="vac2">Todavía no hay puntuaciones.</p></div></dialog>
 
 <dialog id="dayu" aria-label="Cómo jugar"><div class="cab"><h2>Cómo jugar</h2><button data-x>Cerrar</button></div><div class="cont">
  <p>Aguanta con vida el mayor tiempo posible para subir la puntuación. En cuanto la cigala choca con un enemigo, termina el juego.</p>
@@ -217,17 +218,56 @@ function capa(t,p,b,otro){
 }
 // ---- Ranking (se guarda en este dispositivo) ----
 let mia=null; // entrada de la última partida
+let publico=null;  // las 10 mejores de todos; null si no se han podido cargar
+function lista(id,l){
+  $(id).replaceChildren(...l.map((e,k)=>{
+    const li=document.createElement('li');if(mia&&(e===mia||e.id&&e.id===mia.id))li.className='yo';
+    const c=(t,x,cl)=>{const o=document.createElement(t);o.textContent=x;if(cl)o.className=cl;return o};
+    li.append(c('b',k+1),c('span',e.n,'n'),c('b',e.p));return li;
+  }));
+}
 function pintaRank(){
-  for(const i of [1,2]){
-    $('vac'+i).hidden=pref.rank.length>0;
-    $('rk'+i).replaceChildren(...pref.rank.map((e,k)=>{
-      const li=document.createElement('li');if(e===mia)li.className='yo';
-      const c=(t,x,cl)=>{const o=document.createElement(t);o.textContent=x;if(cl)o.className=cl;return o};
-      li.append(c('b',k+1),c('span',e.n,'n'),c('b',e.p));return li;
-    }));
-  }
+  const l=publico||pref.rank;
+  lista('rk1',l);lista('rk2',pref.rank);lista('rk3',publico||[]);
+  $('vac1').hidden=l.length>0;$('vac2').hidden=pref.rank.length>0;$('vac3').hidden=!!publico?.length;
+  $('tpan').textContent=publico?'Ranking público':'Ranking';
+  $('bpub').hidden=!publico||!mia||!!mia.pub;
   $('rec').textContent=pref.rank[0]?.p||0;
 }
+
+// ---- Ranking público (Firestore). El acceso lo limitan las reglas del proyecto. ----
+const PROY='projects/cigaleitor-32c83/databases/(default)/documents';
+async function pide(op,datos){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);
+  try{
+    const q=await fetch('https://firestore.googleapis.com/v1/'+PROY+':'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(datos),signal:c.signal});
+    if(!q.ok)throw Object.assign(new Error('HTTP '+q.status),{status:q.status});
+    return await q.json();
+  }finally{clearTimeout(t)}
+}
+async function cargaPublico(){
+  $('vac3').textContent='Cargando...';
+  try{
+    const d=await pide('runQuery',{structuredQuery:{from:[{collectionId:'ranking'}],orderBy:[{field:{fieldPath:'p'},direction:'DESCENDING'}],limit:10}});
+    publico=d.filter(x=>x.document).map(({document:o})=>({id:o.name.split('/').pop(),n:o.fields.n.stringValue,p:+o.fields.p.integerValue}));
+    $('vac3').textContent='Todavía no hay puntuaciones. ¡Estrénalo!';
+  }catch(e){publico=null;$('vac3').textContent='Ahora mismo no se puede cargar.'}
+  pintaRank();
+}
+const aviso=t=>{$('mpub').textContent=t;$('mpub').hidden=!t};
+$('bpub').onclick=async()=>{
+  const e=mia,b=$('bpub');if(!e||e.pub)return;
+  if(!pref.nombre){aviso('Escribe antes tu nombre o un mote.');$('nom').focus();return}
+  b.disabled=$('nom').disabled=true;aviso('Publicando...');
+  e.id=e.id||Array.from(crypto.getRandomValues(new Uint8Array(20)),x=>'abcdefghijklmnopqrstuvwxyz012345'[x&31]).join('');
+  try{
+    await pide('commit',{writes:[{update:{name:PROY+'/ranking/'+e.id,fields:{n:{stringValue:pref.nombre},p:{integerValue:String(e.p)}}},
+      updateTransforms:[{fieldPath:'t',setToServerValue:'REQUEST_TIME'}],currentDocument:{exists:false}}]}).catch(x=>{if(x.status!==409)throw x}); // 409: ya llegó en un intento anterior
+    e.pub=true;guarda();await cargaPublico();
+    if(mia===e)aviso(!publico||publico.some(x=>x.id===e.id)?'¡Publicada!':'Publicada, aunque no entra entre las 10 mejores.');
+  }catch(x){if(mia===e)aviso('No se ha podido publicar. Prueba otra vez.')}
+  b.disabled=$('nom').disabled=false;
+};
 function registra(){
   mia=null;if(puntos<1)return;
   const e={n:pref.nombre||'Jugador',p:puntos};
@@ -236,15 +276,15 @@ function registra(){
 }
 $('nom').oninput=e=>{pref.nombre=e.target.value.trim();if(mia)mia.n=pref.nombre||'Jugador';guarda();pintaRank()};
 $('nom').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
-$('bran').onclick=()=>{pintaRank();$('dran').showModal()};
+$('bran').onclick=()=>{pintaRank();$('dran').showModal();cargaPublico()};
 
 function pausa(){if(estado!=='juego')return;estado='pausa';paraMusica();capa('Pausa','Llevas '+puntos+' puntos.','Seguir',true)}
 function fin(){
   estado='fin';finMs=performance.now();paraMusica();toca('over');
   registra();const r=mia&&pref.rank[0]===mia,pos=pref.rank.indexOf(mia)+1;
   if(r)pref.rec=puntos;guarda();pintaRank();
-  capa('Game over','Puntuación total: '+puntos+(r?'\n¡Nuevo récord!':pos?'\nPuesto '+pos+' del ranking':''),'Jugar de nuevo');
-  $('heroe').hidden=true;$('pan').hidden=false;for(const i of ['bran','bayu','bace'])$(i).hidden=true;$('lnom').hidden=!mia;$('nom').value=pref.nombre;
+  capa('Game over','Puntuación total: '+puntos+(r?'\n¡Tu nuevo récord!':pos?'\nPuesto '+pos+' en este dispositivo':''),'Jugar de nuevo');
+  $('heroe').hidden=true;$('pan').hidden=false;for(const i of ['bran','bayu','bace'])$(i).hidden=true;$('lnom').hidden=!mia;aviso('');cargaPublico();$('nom').value=pref.nombre;
 }
 function principal(){
   if(estado==='pausa')sigue();
