@@ -1,5 +1,5 @@
 // Permite jugar sin conexión. Con conexión siempre se intenta cargar la última versión.
-const CACHE = 'cigaleitor-v2';
+const CACHE = 'cigaleitor-v3';
 const ARCHIVOS = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
