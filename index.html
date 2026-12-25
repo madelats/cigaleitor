@@ -143,10 +143,11 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;margin:0;align-items
 </div></div>
 
 <dialog id="dpre" aria-label="Preferencias"><div class="cab"><h2>Preferencias</h2><button data-x>Cerrar</button></div><div class="cont">
+ <p class="sub">El fondo y el enemigo con los que empiezas. Tras cada jefe cambian solos.</p>
  <h3>Fondo</h3><div class="op" id="fondos"></div>
  <h3>Enemigo</h3><div class="op" id="enes"></div>
  <label class="sw" id="lvib"><input type="checkbox" id="vib">Vibración</label>
- <h3>Modo libre</h3><p class="sub">Estas opciones solo valen en el modo libre, que no puntúa en el ranking.</p>
+ <h3>Modo libre</h3><p class="sub">La velocidad solo cambia en el modo libre, que no puntúa en el ranking.</p>
  <label for="vel">Velocidad de los enemigos: <span id="vval"></span></label>
  <input type="range" id="vel" min="1" max="30" step="1">
  <div id="ziz"><h3>Enemigos en pantalla</h3><p class="sub" id="nada">Ahora mismo no hay ninguno.</p><ul id="lista"></ul></div>
@@ -156,13 +157,16 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;margin:0;align-items
 
 <dialog id="dayu" aria-label="Cómo jugar"><div class="cab"><h2>Cómo jugar</h2><button data-x>Cerrar</button></div><div class="cont">
  <p>Aguanta con vida el mayor tiempo posible. Si la cigala choca con un enemigo, se acabó. Cada 20 segundos subes de nivel y todo va más rápido.</p>
- <h3>Puntos</h3><dl><dt class="big">10</dt><dd>por matar a un enemigo</dd><dt class="big">1</dt><dd>por dejarlo pasar</dd><dt class="big">150</dt><dd>por derrotar al jefe</dd></dl>
+ <h3>Puntos</h3><dl><dt class="big">10</dt><dd>por matar a un enemigo</dd><dt class="big">1</dt><dd>por dejarlo pasar</dd><dt class="big">5</dt><dd>por cada moneda</dd></dl>
  <h3>Combos</h3><p>Mata a varios sin dejar pasar más de 3 segundos entre uno y otro. Cada 3 seguidos sube el multiplicador, hasta x5.</p>
  <h3>Poderes</h3>
  <div class="pod"><canvas data-p="escudo"></canvas><span>Escudo: aguantas un golpe.</span></div>
  <div class="pod"><canvas data-p="lenta"></canvas><span>Cámara lenta: 5 segundos con los enemigos a medio gas.</span></div>
  <div class="pod"><canvas data-p="ola"></canvas><span>Pinzazo: tu próximo ataque limpia toda la fila.</span></div>
- <h3>El jefe</h3><p>Aparece cada 3 niveles. Se ilumina la fila por la que va a disparar: apártate, acércate a él y atácale. Si tardas demasiado, se escapa.</p>
+<h3>Mundos</h3><p>Cada tres niveles llega un jefe. Al acabar con él, o si se escapa, cambias de mundo y salen enemigos nuevos. Después del cuarto vuelves a empezar, más rápido y con todos los enemigos.</p>
+ <h3>Enemigos</h3><dl><dt>Marciano</dt><dd>Va recto</dd><dt>Pez payaso</dt><dd>Se inclina y cambia de fila</dd><dt>Pez globo</dt><dd>Aguanta dos golpes. Vale 20</dd><dt>Iglesias</dt><dd>Se para, avisa y embiste. Vale 15</dd></dl>
+ <h3>Jefes</h3><dl><dt>Rajoy</dt><dd>Dispara por la fila iluminada. Vale 150</dd><dt>Pez globo gigante</dt><dd>Hinchado, tu golpe rebota. Vale 200</dd><dt>Platillo nodriza</dt><dd>Embiste por las dos filas que ocupa. Vale 250</dd><dt>El abismo</dt><dd>Los tres, a oscuras. Vale 400</dd></dl>
+ <p>Tras dos golpes seguidos se apartan, y a mitad de vida se enfadan.</p>
  <h3>Modo libre</h3><p>El juego original, a la velocidad que elijas en Preferencias y sin ranking.</p>
  <h3>En el móvil</h3><p>Usa los botones, o desliza el dedo sobre el tablero para moverte y tócalo para atacar.</p>
  <h3>Con teclado</h3><dl><dt><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></dt><dd>Mover una posición</dd><dt><kbd>Espacio</kbd></dt><dd>Atacar al enemigo que tengas justo delante, en tu misma fila</dd><dt><kbd>P</kbd></dt><dd>Pausa</dd></dl>
@@ -191,6 +195,19 @@ const ENEMIGOS=[['marciano','Marciano'],['Iglesias','Pablo Iglesias'],['pez_paya
 // Medidas y reglas del juego original (lienzo de 700 x 390, 4 filas)
 const W=700,H=390,FILAS=4,ALTO=H/FILAS,CW=W/10,EW=W/8;
 const NIVEL=20;       // segundos que dura cada nivel
+// Cada jefe: imagen, vida, nivel en el que sale, fondo de su mundo y segundos que avisa antes de atacar
+const JEFES=[
+  {tipo:'rajoy',n:'Rajoy',img:'Rajoy',v:8,nivel:3,fondo:'fondo2',avisa:.6,luz:'255 90 54',d:'Dispara por la fila que se ilumina. Enfadado, dispara dos veces seguidas.'},
+  {tipo:'globo',n:'Pez globo gigante',img:'PezGlobo',v:10,nivel:6,fondo:'fondo1',avisa:0.46,luz:'255 196 40',d:'Hinchado, tu golpe rebota. Suelta púas por dos filas y, enfadado, por tres.'},
+  {tipo:'nodriza',n:'Platillo nodriza',img:'marciano',v:12,nivel:9,fondo:'fondo3',avisa:0.4,luz:'120 255 60',d:'Suelta marcianos pequeños. Enfadado, embiste por toda la pantalla.'},
+  {tipo:'abismo',n:'El abismo',img:'Rajoy',v:7,nivel:12,fondo:'fondo2',fases:[0,1,2],d:'A oscuras y contra los tres, uno detrás de otro.'}];
+// Mundos: cada jefe vencido lleva al siguiente. "ene" dice qué enemigos salen; los repetidos salen más
+const MUNDOS=[
+  {n:'Arrecife',fondo:'fondo2',ene:['marciano']},
+  {n:'Mar abierto',fondo:'fondo1',ene:['marciano','pez_payaso']},
+  {n:'Mundo retro',fondo:'fondo3',ene:['marciano','pez_payaso','PezGlobo']},
+  {n:'Abismo',fondo:'fondo2',oscuro:true,ene:['marciano','marciano','pez_payaso','PezGlobo','Iglesias','Iglesias']}];
+const PREMIO={rajoy:150,globo:200,nodriza:250,abismo:400}; // puntos por jefe
 const ALCANCE=50;     // distancia a la que llega el ataque
 const GOLPE=.15,ESPERA=.45; // duración del golpe y pausa entre golpes
 
@@ -205,6 +222,7 @@ const guarda=()=>{try{localStorage.setItem('cigaleitor',JSON.stringify(pref))}ca
 
 const sprites={};
 for(const n in IMG)if(!n.startsWith('fondo')){sprites[n]=new Image();sprites[n].src=IMG[n]}
+for(const n in IMG)if(n.startsWith('fondo'))new Image().src=IMG[n]; // para que el cambio de mundo no parpadee
 $('h1').src=IMG.sombrero;$('h2').src=IMG.cuerpo;
 $('capa').style.setProperty('--f2',`url(${IMG.fondo2})`);
 
@@ -234,7 +252,7 @@ const vibra=x=>{if(pref.vib&&navigator.vibrate)navigator.vibrate(x)};
 $('bson').onclick=()=>{pref.son=!pref.son;if(vol)vol.gain.value=pref.son?1:0;pintaSon();guarda()};
 
 // ---- Estado ----
-let libre=false,nivel=1,tNivel=0,racha=0,tRacha=0,inv=0,gesto=0,tPoder=0,cosas=[],jefe=null,jefes=0,cartel=null,rayo=null;
+let libre=false,nivel=1,tNivel=0,racha=0,tRacha=0,inv=0,gesto=0,tPoder=0,cosas=[],jefe=null,cartel=null,rayo=null;
 const poder={escudo:false,ola:false,lenta:0};
 let estado='inicio',enemigos=[],efectos=[],puntos=0,cont=0,tNace=0,golpe=0,espera=0,finMs=-1e3;
 const cig={x:0,f:0,vx:0,vy:0};
@@ -244,8 +262,8 @@ const azar=()=>Math.floor(Math.random()*FILAS);
 function nuevo(){
   audio();enemigos=[];efectos=[];puntos=cont=tNace=golpe=espera=0;suma(0);
   cig.x=cig.vx=0;cig.f=azar();cig.vy=cig.f*ALTO;
-  nivel=1;gesto=tNivel=racha=tRacha=inv=jefes=0;tPoder=9;cosas=[];jefe=cartel=rayo=null;poder.escudo=poder.ola=false;poder.lenta=0;
-  if(!libre)anuncia('Nivel 1');
+  nivel=1;gesto=tNivel=racha=tRacha=inv=0;tPoder=9;cosas=[];jefe=cartel=rayo=null;poder.escudo=poder.ola=false;poder.lenta=0;
+  lluvia=0;cola=[];jefe=null;entraMundo(0);if(!libre)anuncia('Nivel 1');
   sigue();
 }
 function sigue(){audio();estado='juego';$('capa').hidden=true;document.activeElement.blur();suenaMusica()}
@@ -356,15 +374,15 @@ addEventListener('blur',pausa);
 
 // ---- Movimiento y ataque ----
 // No deja avanzar si el paso acabaría encima de un enemigo: desde donde está, aún puede atacar o apartarse
-const tapado=x=>enemigos.some(e=>e.f===cig.f&&e.x+(e.w||EW)>cig.x+CW&&e.x-x-CW<20)||!!jefe&&enJefe()&&jefe.x-x-CW<0;
+const tapado=x=>enemigos.some(e=>e.f===cig.f&&e.x+(e.w||EW)>cig.x+CW&&e.x-x-CW<20)||!!jefe&&enJefe()&&jefe.x-x-CW<0&&jefe.x+130>cig.x+CW;
 function mueve(dx,dy){
   if(estado!=='juego')return;
   const x=cig.x+dx*CW,f=cig.f+dy;
   if(x>=0&&x+CW<W&&!(dx>0&&tapado(x)))cig.x=x;
   if(f>=0&&f<FILAS)cig.f=f;
 }
-const vel=()=>libre?pref.vel:Math.min(8+1.4*(nivel-1),32);
-const cadencia=()=>libre?.5:Math.max(.6-.03*(nivel-1),.26); // segundos entre enemigos
+const vel=()=>libre?pref.vel:Math.min(8+1.1*(nivel-1),30);
+const cadencia=()=>libre?.5:Math.max(.62-.018*(nivel-1),.3); // segundos entre enemigos
 const multi=()=>Math.min(5,1+Math.floor(racha/3));
 const anuncia=txt=>{cartel={txt,t:0}};
 const PODERES={escudo:'¡Escudo!',lenta:'¡Cámara lenta!',ola:'¡Pinzazo listo!'};
@@ -375,7 +393,7 @@ const enFila=()=>Math.abs(cig.vy-cig.f*ALTO)<ALTO*.4; // ya ha llegado a su fila
 function mata(e){
   enemigos.splice(enemigos.indexOf(e),1);racha++;tRacha=3;
   const p=libre?10:(e.pts||10)*multi();suma(p);vibra(20);
-  efectos.push({x:e.x,y:e.f*ALTO,img:e.img,t:0,p});
+  efectos.push({x:e.x,y:e.y??e.f*ALTO,img:e.img,t:0,p});
 }
 function ataca(){
   if(estado!=='juego'||espera>0)return;
@@ -387,24 +405,84 @@ function ataca(){
   }
 }
 const enJefe=()=>Math.abs(cig.f*ALTO+ALTO/2-jefe.y-ALTO)<ALTO*.95;
-function creaJefe(){const v=5+jefes;jefe={x:W+160,f:1,y:ALTO,v,max:v,t:0,tm:2.5,td:2.4,carga:0,fila:0,golpe:0};tNace=0;anuncia('¡Llega el jefe!');vibra([60,60,60])}
-function heridaJefe(n){
-  jefe.v-=n;jefe.golpe=.2;vibra(40);
-  if(jefe.v>0)return;
-  suma(150);efectos.push({x:jefe.x,y:jefe.y+ALTO/2,img:'Rajoy',t:0,p:150,g:2});
-  jefe=null;jefes++;tNivel=0;tPoder=0;tNace=-1.6;enemigos=enemigos.filter(e=>e.img!=='bola');anuncia('¡Jefe derrotado!');vibra([50,40,50,40,120]);
+let mundo=0,lluvia=0,tMoneda=0,ola=0,velo=0;const eterno=false;
+let premio=0;const vuelta=()=>Math.floor((nivel-1)/12);
+function entraMundo(k,aviso){
+  mundo=k;oscuro=!libre&&!!MUNDOS[k].oscuro;velo=aviso?.7:0;
+  st.style.backgroundImage=`url(${IMG[libre||k===0?pref.fondo:MUNDOS[k].fondo]})`;
+  if(aviso)anuncia(k?MUNDOS[k].n:'¡Otra vuelta!');
 }
+function jefeVencido(){entraMundo((mundo+1)%4,true)}
+function nuevoEnemigo(){
+  const f=azar();
+  if(libre||nivel<3)return {x:W-EW,f,img:pref.ene,n:cont++}; // el principio es el juego de siempre
+  const l=vuelta()?MUNDOS[3].ene:MUNDOS[mundo].ene,img=alguna(l),e={x:W-EW,f,y:f*ALTO,img,n:cont++};
+  if(img==='pez_payaso'){e.giro=330+Math.random()*130;e.dir=f===0?1:f===3?-1:alguna([-1,1])}
+  if(img==='PezGlobo'){e.v=2;e.pts=20}
+  if(img==='Iglesias'){e.para=400+Math.random()*80;e.pts=15}
+  return e;
+}
+// Lo propio de cada enemigo: el pez payaso cambia de fila; Iglesias se para, avisa y embiste
+function pasoEnemigo(e,dm){
+  if(e.y===undefined)return;
+  e.y+=(e.f*ALTO-e.y)*Math.min(1,11*dm);
+  if(e.giro&&e.x<e.giro){if(cerca(e)>130)e.f+=e.dir;e.giro=0}
+  if(e.para&&e.x<e.para){if(cerca(e)>150){e.k=0;e.aviso=.7}e.para=0}
+  if(e.aviso>0&&(e.aviso-=dm)<=0)e.k=1.55;
+}
+let oscuro=false,cola=[]; // cola: jefes que faltan en el abismo
+function creaJefe(k){
+  const J=JEFES[k];lluvia=0;premio=PREMIO[J.tipo];oscuro=!!J.fases;cola=J.fases?J.fases.slice(1):[];
+  entraJefe(J.fases?J.fases[0]:k,J.v+3*vuelta());anuncia(J.fases?'El abismo':'¡'+J.n+'!');vibra([60,60,60]);
+}
+function entraJefe(k,v){jefe={...JEFES[k],x:W+160,f:1,y:ALTO,v,max:v,t:0,tm:2.5,td:2.2,carga:0,filas:[],golpe:0,hin:0,seg:0,furia:false,emb:0,doble:0};tNace=0}
+function heridaJefe(n){
+  const j=jefe;
+  if(j.tipo==='globo'&&j.carga>0){efectos.push({x:j.x,y:j.y+ALTO/2,t:0,txt:'¡Rebota!'});vibra(15);return}
+  j.v-=n;j.golpe=.2;vibra(40);
+  if(j.v>0){
+    if(!j.furia&&j.v<=j.max/2){j.furia=true;j.td=Math.min(j.td,.5);anuncia('¡Se enfada!')}
+    if(++j.seg>=2&&j.carga<=0&&!j.emb){j.seg=0;cambiaFila(j)} // tras dos golpes se aparta
+    return;
+  }
+  enemigos=enemigos.filter(e=>!e.dejefe);
+  if(cola.length){
+    suma(50);efectos.push({x:j.x,y:j.y+ALTO/2,img:j.img,t:0,p:50,g:2});
+    entraJefe(cola.shift(),j.max);anuncia(cola.length?'¡Quedan dos!':'¡El último!');vibra([50,40,50]);return;
+  }
+  suma(premio);efectos.push({x:j.x,y:j.y+ALTO/2,img:j.img,t:0,p:premio,g:2});
+  jefe=null;tNivel=0;tPoder=0;tNace=-1.6;vibra([50,40,50,40,120]);jefeVencido();
+}
+const alguna=a=>a[Math.floor(Math.random()*a.length)];
+// Se va a otras filas; prefiere las que no comparte con la cigala
+function cambiaFila(j){const o=[0,1,2].filter(f=>f!==j.f),l=o.filter(f=>cig.f!==f&&cig.f!==f+1);j.f=alguna(l.length?l:o);j.tm=1.6}
 function pasoJefe(dt,dm){
   const j=jefe;j.t+=dm;j.golpe-=dt;
-  if(j.t>22){j.x+=320*dt;j.carga=0;if(j.x>W+40){jefe=null;jefes++;tNivel=0;tNace=-1.6;anuncia('El jefe se escapa')}return}
-  j.x+=(525-j.x)*Math.min(1,2.5*dm);j.y+=(j.f*ALTO-j.y)*Math.min(1,5*dm);
+  j.hin+=((j.tipo==='globo'&&j.carga>0?1:0)-j.hin)*Math.min(1,(j.carga>0?4:9)*dm);
+  if(j.t>22&&!eterno){j.x+=320*dt;j.carga=0;if(j.x>W+40){jefe=null;cola=[];tNivel=0;tNace=-1.6;jefeVencido()}return}
+  if(j.emb===2){ // embestida: cruza la pantalla y vuelve a entrar por la derecha
+    j.x-=950*dm;if(j.x<-230){j.x=W+60;j.emb=0;j.f=alguna([0,1,2]);j.y=j.f*ALTO;j.td=1.1;j.tm=1.6}
+    return;
+  }
+  j.x+=(525-j.x)*Math.min(1,2.5*dm);j.y+=(j.f*ALTO-j.y)*Math.min(1,(j.furia?8:6)*dm);
   if(j.carga>0){
     j.carga-=dm;
-    if(j.carga<=0){enemigos.push({x:j.x-30,f:j.fila,img:'bola',w:52,k:1.25,pts:5,n:cont++});j.td=Math.max(1.2-.1*jefes,.7)}
+    if(j.carga<=0&&j.emb===1){j.emb=2;vibra(60)}
+    else if(j.carga<=0){
+      const b={rajoy:{img:'bola',w:52,k:1.25},globo:{img:'pua',w:54,k:1.3},nodriza:{img:'mini',w:62,k:1.0}}[j.tipo];
+      for(const f of j.filas)enemigos.push({...b,x:j.x-30,f,pts:5,dejefe:true,n:cont++});
+      j.td={rajoy:.95,globo:1.35,nodriza:1}[j.tipo]*(j.furia?.75:1);
+      if(j.tipo==='rajoy'&&j.furia&&!j.doble){j.doble=1;j.carga=.48;j.filas=[j.filas[0]===j.f?j.f+1:j.f]}else j.doble=0; // segundo disparo, por su otra fila
+    }
   }else{
     j.tm-=dm;j.td-=dm;
-    if(j.td<=0){j.carga=.65;j.fila=j.f+Math.floor(Math.random()*2)}
-    else if(j.tm<=0){j.f=(j.f+1+Math.floor(Math.random()*2))%3;j.tm=1.9;j.td=Math.max(j.td,.45)}
+    if(j.td<=0){
+      j.carga=j.avisa;
+      const suya=j.f+Math.floor(Math.random()*2),otra=alguna([0,1,2,3].filter(f=>f!==j.f&&f!==j.f+1));
+      j.filas=j.tipo==='rajoy'?[suya]:[suya,otra]; // siempre queda libre una fila de cada lado
+      if(j.tipo==='globo'&&j.furia){const s=alguna([0,1,2,3].filter(f=>Math.abs(f-cig.f)<=2));j.filas=[0,1,2,3].filter(f=>f!==s);j.carga=0.62} // la fila libre nunca queda a más de dos pasos
+      if(j.tipo==='nodriza'&&j.furia&&j.x<560&&Math.random()<.4){j.emb=1;j.carga=0.58;j.filas=[j.f,j.f+1]}
+    }else if(j.tm<=0){j.f=(j.f+1+Math.floor(Math.random()*2))%3;j.seg=0;j.tm=(j.tipo==='nodriza'?1.3:1.7)*(j.furia?.8:1);j.td=Math.max(j.td,.45)}
   }
 }
 function choque(){
@@ -417,19 +495,24 @@ function paso(dt){
   espera-=dt;inv-=dt;gesto-=dt;poder.lenta-=dt;tNace+=dm;
   if(!libre){
     tPoder-=dt;tRacha-=dt;if(tRacha<=0)racha=0;
-    if(!jefe&&(tNivel+=dt)>=NIVEL){tNivel=0;nivel++;if(nivel%3===0)creaJefe();else anuncia('Nivel '+nivel)}
+    if(!jefe&&(tNivel+=dt)>=NIVEL){tNivel=0;nivel++;if(nivel%3===0)creaJefe((nivel/3-1)%4);else if(nivel%3===2){lluvia=7;tMoneda=0;ola=Math.random()*6;anuncia('¡Lluvia de monedas!')}else anuncia('Nivel '+nivel)}
+  }
+  if(lluvia>0){ // monedas en zigzag y sin enemigos nuevos
+    lluvia-=dt;tMoneda-=dm;tNace=0;
+    if(tMoneda<=0&&lluvia>.8){tMoneda=.24;ola+=.42;cosas.push({x:W,f:Math.round(1.5+1.5*Math.sin(ola)),p:'moneda'})}
   }
   if(!jefe&&tNace>=cadencia()){
     tNace-=cadencia();
     if(!libre&&tPoder<=0){cosas.push({x:W,f:azar(),p:Object.keys(PODERES)[Math.floor(Math.random()*3)]});tPoder=11+Math.random()*5}
-    else enemigos.push({x:W-EW,f:azar(),img:pref.ene,n:cont++});
+    else enemigos.push(nuevoEnemigo());
   }
   const v=vel()*20*dm; // el original movía "vel" píxeles cada 50 ms
-  for(const e of enemigos)e.x-=v*(e.k||1);
+  for(const e of enemigos){e.x-=v*(e.k??1);pasoEnemigo(e,dm)}
   for(const c of cosas)c.x-=v;
   if(jefe)pasoJefe(dt,dm);
   cosas=cosas.filter(c=>{
     if(c.f===cig.f&&c.x<cig.x+CW&&c.x+56>cig.x){
+      if(c.p==='moneda'){suma(5);efectos.push({x:c.x,y:c.f*ALTO,t:.1,txt:'+5'});return false}
       if(c.p==='lenta')poder.lenta=5;else poder[c.p]=true;
       anuncia(PODERES[c.p]);vibra(30);return false;
     }
@@ -438,13 +521,14 @@ function paso(dt){
   if(golpe>0){
     golpe-=dt;
     const e=enemigos.find(e=>e.f===cig.f&&cerca(e)>-ROCE&&cerca(e)<=ALCANCE);
-    if(e){mata(e);golpe=0}
-    else if(jefe&&jefe.x<600&&enJefe()&&cerca(jefe)<=ALCANCE+20){golpe=0;heridaJefe(1)}
+    if(e&&e.v>1){e.v--;e.x+=vel()*9+60;golpe=0;vibra(20);efectos.push({x:e.x,y:e.f*ALTO,t:0,txt:'¡Otra vez!'})} // el pez globo se hincha y retrocede
+    else if(e){mata(e);golpe=0}
+    else if(jefe&&jefe.x<600&&enJefe()&&cerca(jefe)<=ALCANCE+20&&cerca(jefe)>-90){golpe=0;heridaJefe(1)}
   }
   const n=enemigos.length;
   enemigos=enemigos.filter(e=>e.x>-EW);
   if(n>enemigos.length)suma(n-enemigos.length);
-  if(enFila()&&(enemigos.some(e=>e.f===cig.f&&cerca(e)<-ROCE&&e.x+(e.w||EW)>cig.vx+CW)||jefe&&enJefe()&&cerca(jefe)<-20))choque();
+  if(enFila()&&(enemigos.some(e=>e.f===cig.f&&cerca(e)<-ROCE&&e.x+(e.w||EW)>cig.vx+CW)||jefe&&enJefe()&&cerca(jefe)<-20&&jefe.x+130>cig.vx+30))choque();
 }
 
 // ---- Dibujo ----
@@ -459,6 +543,10 @@ function texto(t,x,y,tam,color,al){
 }
 // Burbuja con el dibujo del poder, de radio r
 function burbuja(c,p,x,y,r){
+  if(p==='moneda'){
+    c.beginPath();c.ellipse(x,y,r*.62,r*.72,0,0,7);c.fillStyle='#ffd23f';c.fill();c.lineWidth=r*.14;c.strokeStyle='#a86a00';c.stroke();
+    c.beginPath();c.ellipse(x,y,r*.3,r*.42,0,0,7);c.lineWidth=r*.1;c.stroke();return;
+  }
   c.save();c.translate(x,y);c.scale(r/28,r/28);c.lineCap=c.lineJoin='round';
   c.beginPath();c.arc(0,0,26,0,7);c.fillStyle={escudo:'#2f7bff',lenta:'#8b46e0',ola:'#e8542a'}[p];c.fill();c.lineWidth=4;c.strokeStyle='#fff';c.stroke();
   c.beginPath();
@@ -484,6 +572,11 @@ function cigala(x,y){
   g.drawImage(a,0,0,250,492);g.restore();
 }
 function sprite(n,x,y,w,der){
+  if(n==='pua'){
+    const c=y+ALTO/2;g.beginPath();g.moveTo(x,c);g.lineTo(x+50,c-15);g.quadraticCurveTo(x+38,c,x+50,c+15);g.closePath();
+    g.fillStyle='#f0c14b';g.fill();g.lineWidth=4;g.lineJoin='round';g.strokeStyle='#5b3d08';g.stroke();return;
+  }
+  if(n==='mini'){const i=sprites.marciano;if(i.naturalWidth){const b=62*i.naturalHeight/i.naturalWidth;g.drawImage(i,x,y+(ALTO-b)/2,62,b)}return}
   if(n==='bola'){
     g.beginPath();g.arc(x+26,y+ALTO/2,22,0,7);g.fillStyle='#ff5a36';g.fill();g.lineWidth=5;g.strokeStyle='#ffd84d';g.stroke();return;
   }
@@ -491,19 +584,53 @@ function sprite(n,x,y,w,der){
   const k=Math.min(w/i.naturalWidth,ALTO/i.naturalHeight),a=i.naturalWidth*k,b=i.naturalHeight*k;
   g.drawImage(i,der?x+w-a:x,y+(ALTO-b)/2,a,b);
 }
+function enemigo(e,ms){
+  if(e.y===undefined)return sprite(e.img,e.x,e.f*ALTO,EW);
+  g.save();g.translate(e.x+EW/2+(e.aviso>0?Math.sin(ms/12)*3:0),e.y+ALTO/2);
+  const cambia=e.giro&&e.x-e.giro<vel()*6||Math.abs(e.y-e.f*ALTO)>6;
+  if(e.dir&&cambia)g.rotate(-e.dir*.45);
+  if(e.img==='PezGlobo'){const k=e.v===1?1.12:.8;g.scale(k,k)}
+  sprite(e.img,-EW/2,-ALTO/2,EW);g.restore();
+}
+function avisos(j){
+  if(j.carga<=0)return;
+  g.fillStyle=`rgb(${j.luz}/${.2+.2*Math.abs(Math.sin(j.carga*14))})`;for(const f of j.filas)g.fillRect(0,f*ALTO,j.x+30,ALTO);
+}
+// Oscuridad del abismo: solo hay luz alrededor de la cigala, y algo en el jefe y en lo que lanza
+const os=document.createElement('canvas');os.width=350;os.height=195;const og=os.getContext('2d');
+function foco(x,y,rad,a){
+  const d=og.createRadialGradient(x/2,y/2,rad*.18,x/2,y/2,rad/2);d.addColorStop(0,`rgb(0 0 0/${a})`);d.addColorStop(1,'rgb(0 0 0/0)');
+  og.fillStyle=d;og.fillRect(0,0,350,195);
+}
+function sombra(){
+  og.globalCompositeOperation='source-over';og.clearRect(0,0,350,195);og.fillStyle='rgb(2 5 18/.93)';og.fillRect(0,0,350,195);
+  og.globalCompositeOperation='destination-out';
+  foco(cig.vx+CW-20,cig.vy+ALTO/2,165,1);
+  if(jefe)foco(jefe.x+70,jefe.y+ALTO,jefe.golpe>0||jefe.carga>0?190:130,jefe.golpe>0||jefe.carga>0?.85:.45);
+  for(const e of enemigos)e.dejefe?foco(e.x+28,e.f*ALTO+ALTO/2,80,.9):foco(e.x+44,e.y+ALTO/2,110,e.aviso>0||e.k>1?.95:.55);
+  for(const c of cosas)foco(c.x+28,c.f*ALTO+ALTO/2,80,.9);
+  g.drawImage(os,0,0,W,H);if(jefe)avisos(jefe);
+}
 function pinta(ms){
   g.imageSmoothingQuality='high';g.setTransform(cv.width/W,0,0,cv.height/H,0,0);g.clearRect(0,0,W,H);
   if(estado==='inicio')return;
   if(poder.lenta>0){g.fillStyle='rgb(139 70 224/.22)';g.fillRect(0,0,W,H);g.fillStyle='#c9a2ff';g.fillRect(0,H-6,W*poder.lenta/5,6)}
   if(jefe){
-    const j=jefe,i=sprites.Rajoy,h=ALTO*2,w=i.naturalWidth/i.naturalHeight*h||120;
-    if(j.carga>0){g.fillStyle=`rgb(255 90 54/${.18+.2*Math.abs(Math.sin(j.carga*14))})`;g.fillRect(0,j.fila*ALTO,j.x+30,ALTO)}
-    if(i.naturalWidth)g.drawImage(i,j.x+(j.golpe>0?10:0),j.y+Math.sin(j.t*4)*4,w,h);
-    const bx=Math.min(j.x,W-130),by=Math.max(8,j.y-4);
-    g.fillStyle='#081130';g.fillRect(bx,by,120,14);g.fillStyle='#ff5a36';g.fillRect(bx+3,by+3,114*Math.max(0,j.v/j.max),8);
+    const j=jefe,i=sprites[j.img],h={rajoy:195,globo:135+62*j.hin,nodriza:170}[j.tipo],w=i.naturalWidth/i.naturalHeight*h||120;
+    const tiembla=j.tipo==='globo'&&j.carga>0?Math.sin(j.t*70)*2.5:0;
+    if(!oscuro)avisos(j);
+    if(j.furia){g.fillStyle=`rgb(255 40 20/${.22+.12*Math.sin(j.t*12)})`;g.beginPath();g.ellipse(j.x+w/2,j.y+ALTO,w*.62,h*.6,0,0,7);g.fill()}
+    if(i.naturalWidth)g.drawImage(i,j.x+(j.golpe>0?10:0)+tiembla,j.y+ALTO-h/2+Math.sin(j.t*4)*4,w,h);
   }
   for(const c of cosas)burbuja(g,c.p,c.x+28,c.f*ALTO+ALTO/2+Math.sin(ms/200)*4,28);
-  for(const e of enemigos)sprite(e.img,e.x,e.f*ALTO,EW);
+  for(const e of enemigos)enemigo(e,ms);
+  if(oscuro)sombra();
+  for(const e of enemigos)if(e.aviso>0){g.fillStyle=`rgb(255 90 54/${.18+.16*Math.abs(Math.sin(e.aviso*14))})`;g.fillRect(0,e.f*ALTO,e.x+20,ALTO);texto('!',e.x+EW/2,e.y+30,44,'#ff5a36')}
+  if(jefe){
+    const j=jefe,bx=Math.min(j.x+10,W-130),by=Math.max(8,j.y-4);
+    g.fillStyle='#081130';g.fillRect(bx,by,120,14);g.fillStyle='#ff5a36';g.fillRect(bx+3,by+3,114*Math.max(0,j.v/j.max),8);
+    for(let q=0;q<cola.length;q++){g.beginPath();g.arc(bx-12-q*16,by+7,6,0,7);g.fillStyle='#ff5a36';g.fill();g.lineWidth=2.5;g.strokeStyle='#081130';g.stroke()}
+  }
   if(rayo){g.globalAlpha=1-rayo.t/.35;g.fillStyle='#fff';g.fillRect(rayo.x,rayo.f*ALTO+ALTO*(.15+rayo.t),W,ALTO*(.7-rayo.t*2));g.globalAlpha=1}
   if(inv>0)g.globalAlpha=.45+.4*Math.sin(inv*30);
   const emp=golpe>0?14*Math.sin(golpe/GOLPE*Math.PI):0;
@@ -517,6 +644,7 @@ function pinta(ms){
   }
   for(const f of efectos){
     g.globalAlpha=Math.max(0,1-f.t/.45);
+    if(f.txt){texto(f.txt,f.x-10,f.y+ALTO/2-f.t*50,30,'#fff');g.globalAlpha=1;continue}
     g.save();g.translate(f.x+EW/2+f.t*160,f.y+ALTO/2);g.rotate(f.t*5);g.scale((1-f.t)*(f.g||1),(1-f.t)*(f.g||1));sprite(f.img,-EW/2,-ALTO/2,EW);g.restore();
     texto('+'+f.p,Math.min(f.x+20,W-50),Math.max(36,f.y+40-f.t*60),34,'#ffd84d');
     g.globalAlpha=1;
@@ -525,6 +653,7 @@ function pinta(ms){
     texto('Nivel '+nivel,14,30,24,'#fff','left');
     if(multi()>1)texto('Combo x'+multi(),W-14,34,32,'#ffd84d','right');
   }
+  if(velo>0){g.fillStyle=`rgb(8 17 48/${velo/.7})`;g.fillRect(0,0,W,H)}
   if(cartel){g.globalAlpha=Math.min(1,(1.5-cartel.t)*3);texto(cartel.txt,W/2+40,H/2+14,46,'#fff');g.globalAlpha=1}
 }
 let antes=0;
@@ -534,6 +663,7 @@ function bucle(t){
     paso(dt);
     const k=1-Math.exp(-dt*32);cig.vx+=(cig.x-cig.vx)*k;cig.vy+=(cig.f*ALTO-cig.vy)*k;
     for(const f of efectos)f.t+=dt;efectos=efectos.filter(f=>f.t<.45);
+    if(velo>0)velo-=dt;
     if(cartel&&(cartel.t+=dt)>1.5)cartel=null;if(rayo&&(rayo.t+=dt)>.33)rayo=null;
     pinta(t);
   }
@@ -589,7 +719,7 @@ $('bfull').onclick=()=>{document.fullscreenElement?document.exitFullscreen():doc
 // ---- Preferencias ----
 function pintaPref(){
   $('vel').value=pref.vel;$('vval').textContent=pref.vel;
-  st.style.backgroundImage=`url(${IMG[pref.fondo]})`;
+  if(libre||mundo===0)st.style.backgroundImage=`url(${IMG[pref.fondo]})`;
   for(const b of document.querySelectorAll('.op button'))b.setAttribute('aria-pressed',b.dataset.v===pref[b.dataset.c]);
   $('vib').checked=pref.vib;$('lvib').hidden=!navigator.vibrate;$('ziz').hidden=!libre||estado!=='pausa';
   $('nada').hidden=enemigos.length>0;

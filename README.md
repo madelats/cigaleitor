@@ -4,7 +4,7 @@ Juego web para móvil y ordenador, hecho e ideado por Miguel de la Torre.
 
 **Jugar:** https://madelats.github.io/cigaleitor/
 
-Esquiva a los enemigos o acaba con ellos. Cada 20 segundos sube el nivel, y cada tres niveles aparece un jefe. Hay combos, poderes y un ranking público semanal e histórico.
+Esquiva a los enemigos o acaba con ellos. Cada 20 segundos sube el nivel y cada tres niveles llega un jefe distinto; al acabar con él cambia el mundo y salen enemigos nuevos. Hay combos, poderes, lluvias de monedas y un ranking público semanal e histórico.
 
 | Acción | Móvil | Teclado |
 | --- | --- | --- |
