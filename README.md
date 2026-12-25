@@ -4,7 +4,7 @@ Juego web para móvil y ordenador, hecho e ideado por Miguel de la Torre.
 
 **Jugar:** https://madelats.github.io/cigaleitor/
 
-Esquiva a los enemigos o acaba con ellos. Matar a uno da 10 puntos; dejarlo pasar, 1. Si te tocan, se acaba la partida.
+Esquiva a los enemigos o acaba con ellos. Cada 20 segundos sube el nivel, y cada tres niveles aparece un jefe. Hay combos, poderes y un ranking público semanal e histórico.
 
 | Acción | Móvil | Teclado |
 | --- | --- | --- |
@@ -12,6 +12,6 @@ Esquiva a los enemigos o acaba con ellos. Matar a uno da 10 puntos; dejarlo pasa
 | Atacar | Botón Atacar o tocar el tablero | Espacio |
 | Pausa | Botón de pausa | P |
 
-Todo el juego está en `index.html`, sin dependencias. Cada dispositivo guarda sus partidas, y al terminar se puede publicar la puntuación en un ranking público (Firestore).
+El juego está en `index.html`, sin dependencias. `manifest.webmanifest` y `sw.js` permiten instalarlo y jugar sin conexión. El ranking público usa Firestore; las partidas con las reglas actuales llevan el prefijo `v2-` en su identificador, y las anteriores se muestran en la pestaña Clásico.
 
 Versión web de la aplicación original en C# y WPF (Interfaces Gráficas de Usuario 2014, Universidad de Salamanca).
